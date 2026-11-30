@@ -1,0 +1,44 @@
+name: restaurant-coursework
+x-app: &app
+  build: .
+x-database: &connection
+  DB_HOST: db
+  DB_NAME: restaurant_course
+  DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Run the secrets setup in README}
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: restaurant_course
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?Run the secrets setup in README}
+    volumes:
+      - restaurant_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d restaurant_course"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  init:
+    <<: *app
+    environment:
+      <<: *connection
+      DB_ADMIN_PASSWORD: ${DB_ADMIN_PASSWORD:?Run the secrets setup in README}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "-m", "restaurant.manage", "init"]
+  api:
+    <<: *app
+    environment: *connection
+    ports:
+      - "127.0.0.1:${API_PORT:-8017}:8000"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+volumes:
+  restaurant_data:
