@@ -62,6 +62,10 @@ class Booking(Slot):
     table_id: Key
 
 
+class AutoBooking(Slot):
+    guest: Guest
+
+
 class Line(Input):
     menu_item_id: Key
     quantity: int = Field(ge=1, le=1000)

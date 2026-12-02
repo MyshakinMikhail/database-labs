@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from psycopg import sql
 
 from .database import SQL, connect
-from .models import Availability, Booking, Category, Guest, Key, MenuItem, Payment, Quantity, Staff, Table, Ticket
+from .models import AutoBooking, Availability, Booking, Category, Guest, Key, MenuItem, Payment, Quantity, Slot, Staff, Table, Ticket
 
 app = FastAPI(title="Ресторан · бронирования и заказы", version="1.0.0",
               description="Бронирование столиков, обслуживание гостей, оплата и отчёты.")
@@ -51,16 +51,21 @@ def health():
     return {"status": "ok"}
 
 
+def find_available_tables(db, slot: Slot, *, limit: int | None = None, offset: int = 0):
+    return db.execute("""
+        SELECT t.* FROM dining_tables t WHERE seats >= %(party_size)s
+        AND NOT EXISTS (SELECT FROM reservations r WHERE r.table_id=t.id
+            AND r.status IN ('booked','seated','completed')
+            AND tstzrange(r.starts_at,r.ends_at,'[)') && tstzrange(%(starts_at)s,%(ends_at)s,'[)'))
+        ORDER BY seats, table_number LIMIT %(limit)s OFFSET %(offset)s
+    """, {"party_size": slot.party_size, "starts_at": slot.starts_at, "ends_at": slot.ends_at,
+          "limit": limit, "offset": offset}).fetchall()
+
+
 @app.get("/availability", tags=["Бронирования"], summary="Свободные столики для интервала")
 def availability(slot: Annotated[Availability, Query()]):
     with connect() as db:
-        return db.execute("""
-            SELECT t.* FROM dining_tables t WHERE seats >= %(party_size)s
-            AND NOT EXISTS (SELECT FROM reservations r WHERE r.table_id=t.id
-                AND r.status IN ('booked','seated','completed')
-                AND tstzrange(r.starts_at,r.ends_at,'[)') && tstzrange(%(starts_at)s,%(ends_at)s,'[)'))
-            ORDER BY seats, table_number LIMIT %(limit)s OFFSET %(offset)s
-        """, slot.model_dump()).fetchall()
+        return find_available_tables(db, slot, limit=slot.limit, offset=slot.offset)
 
 
 def register_catalog(path, table, model, search_field):
@@ -124,6 +129,40 @@ def insert_booking(db, booking):
 def reserve(body: Booking):
     with connect() as db:
         return insert_booking(db, body)
+
+
+def booking_guest_id(db, guest: Guest):
+    record = db.execute("""
+        INSERT INTO guests (full_name, phone)
+        VALUES (%(full_name)s, %(phone)s)
+        ON CONFLICT (phone) DO NOTHING
+        RETURNING id
+    """, guest.model_dump()).fetchone()
+    if record is None:
+        record = one(db.execute("SELECT id FROM guests WHERE phone = %s FOR KEY SHARE", (guest.phone,)))
+    return record["id"]
+
+
+@app.post("/reservations/auto", tags=["Бронирования"], status_code=201,
+          summary="Подобрать столик и оформить бронь")
+def reserve_automatically(body: AutoBooking):
+    slot = body.model_dump(exclude={"guest"})
+    with connect() as db:
+        for candidate in find_available_tables(db, body):
+            try:
+                with db.transaction():
+                    table = db.execute("""
+                        SELECT id, table_number FROM dining_tables
+                        WHERE id = %s AND seats >= %s FOR NO KEY UPDATE
+                    """, (candidate["id"], body.party_size)).fetchone()
+                    if table is None:
+                        continue
+                    guest_id = booking_guest_id(db, body.guest)
+                    reservation = insert_booking(db, Booking(guest_id=guest_id, table_id=table["id"], **slot))
+                return {**reservation, "table_number": table["table_number"]}
+            except psycopg.errors.ExclusionViolation:
+                continue
+        raise HTTPException(409, "Нет свободного столика на указанное время")
 
 
 @app.post("/reservations/import", tags=["Бронирования"], status_code=201,

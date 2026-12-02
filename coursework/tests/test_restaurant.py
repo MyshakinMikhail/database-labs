@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 import psycopg
 import pytest
 
+from restaurant import api
 from restaurant.database import connect
 from restaurant.manage import migrate, seed, temporary_database
 
@@ -76,6 +77,68 @@ def test_booking_constraints_and_import(client, party):
     result = client.post("/reservations/import", json=[party, {**party, "starts_at": party["ends_at"],
         "ends_at": (next_start + timedelta(hours=1)).isoformat()}])
     assert result.status_code == 201 and result.json()["imported"] == 2
+
+
+def test_automatic_booking_picks_smallest_table_and_reuses_guest(client):
+    for table_number, seats in [(102, 18), (100, 19), (101, 18)]:
+        response = client.post("/tables", json={"table_number": table_number, "seats": seats})
+        assert response.status_code == 201, response.text
+    body = {
+        "guest": {"full_name": "Гость с автоподбором", "phone": "+79990000100"},
+        "starts_at": "2031-02-01T19:00:00+03:00",
+        "ends_at": "2031-02-01T20:00:00+03:00",
+        "party_size": 18,
+    }
+    first = client.post("/reservations/auto", json=body)
+    assert first.status_code == 201, first.text
+    booking = first.json()
+    assert booking["table_number"] == 101 and booking["status"] == "booked"
+    assert client.get(f"/reservations/{booking['id']}").json()["table_id"] == booking["table_id"]
+
+    second = client.post("/reservations/auto", json={
+        **body, "guest": {"full_name": "Другой гость", "phone": "+79990000101"},
+    })
+    assert second.status_code == 201, second.text
+    assert second.json()["table_number"] == 102
+
+    adjacent = client.post("/reservations/auto", json={
+        **body, "starts_at": body["ends_at"], "ends_at": "2031-02-01T21:00:00+03:00",
+    })
+    assert adjacent.status_code == 201, adjacent.text
+    assert adjacent.json()["table_number"] == 101
+    assert adjacent.json()["guest_id"] == booking["guest_id"]
+
+
+def test_simultaneous_automatic_bookings_retry_on_conflict(client, monkeypatch):
+    response = client.post("/tables", json={"table_number": 103, "seats": 20})
+    assert response.status_code == 201, response.text
+    slot = {
+        "starts_at": "2031-02-02T19:00:00+03:00",
+        "ends_at": "2031-02-02T20:00:00+03:00",
+        "party_size": 20,
+    }
+    picked = Barrier(2)
+    find_tables = api.find_available_tables
+
+    def find_tables_together(db, body):
+        tables = find_tables(db, body)
+        assert [table["table_number"] for table in tables] == [6, 103]
+        picked.wait(timeout=10)
+        return tables
+
+    def book_table(number):
+        guest = {"full_name": f"Гость автоподбора {number}", "phone": f"+7999000011{number}"}
+        return client.post("/reservations/auto", json={**slot, "guest": guest})
+
+    with monkeypatch.context() as patch:
+        patch.setattr(api, "find_available_tables", find_tables_together)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(book_table, (1, 2)))
+
+    assert all(response.status_code == 201 for response in responses), [r.text for r in responses]
+    assert sorted(response.json()["table_number"] for response in responses) == [6, 103]
+    assert book_table(3).status_code == 409
+    assert client.get("/guests", params={"q": "Гость автоподбора 3"}).json() == []
 
 
 def test_service_payment_rollback_and_audit(client, party):
