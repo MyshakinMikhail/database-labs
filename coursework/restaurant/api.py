@@ -30,7 +30,6 @@ def database_error(request: Request, exc: psycopg.Error):
         detail = messages.get(code, exc.diag.message_primary if not exc.diag.constraint_name
                               else "Нарушено ограничение данных")
         return JSONResponse({"detail": detail}, 409)
-    # Client-side adaptation errors can lack a server SQLSTATE.
     if code.startswith("22") or (not code and isinstance(exc, psycopg.DataError)):
         return JSONResponse({"detail": "Недопустимое значение"}, 422)
     if isinstance(exc, psycopg.OperationalError):
@@ -65,7 +64,6 @@ def availability(slot: Annotated[Availability, Query()]):
 
 
 def register_catalog(path, table, model, search_field):
-    # All identifiers originate from the fixed registry below, values are SQL parameters.
     ident = sql.Identifier(table)
     fields = list(model.model_fields)
     cols = sql.SQL(", ").join(map(sql.Identifier, fields))

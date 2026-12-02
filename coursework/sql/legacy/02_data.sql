@@ -1,4 +1,3 @@
--- Источник: lab_01/data.sql
 INSERT INTO staff (full_name, email, role) VALUES
     ('Анна Иванова', 'anna.ivanova@restaurant.example', 'waiter'),
     ('Борис Петров', 'boris.petrov@restaurant.example', 'waiter'),

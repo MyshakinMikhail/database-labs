@@ -115,7 +115,6 @@ def test_service_payment_rollback_and_audit(client, party):
 
 
 def test_simultaneous_reservations(client, party):
-    # Independent connections start together. The winning transaction commits before the losing one returns.
     barrier = Barrier(2)
     def attempt():
         with connect() as db:
@@ -158,7 +157,6 @@ def test_application_permissions(test_database):
 
 
 def test_reports(client):
-    # Fixed historical values from the labs. New test visits use other dates.
     def rows(name):
         response = client.get(f"/reports/{name}?limit=200")
         assert response.status_code == 200, response.text
@@ -191,7 +189,6 @@ def test_walk_in_cancel_and_price_snapshot(client, party):
 
 
 def test_no_show_and_weekly_report(client, party):
-    # Fixed week isolated from current visits and from all lab and generated orders.
     timed = {**party, "starts_at": "2011-04-06T12:00:00+03:00", "ends_at": "2011-04-06T13:00:00+03:00"}
     number = book(client, timed)
     assert client.post(f"/reservations/{number}/no-show").json()["status"] == "no_show"

@@ -1,4 +1,3 @@
--- Источник: lab_03/analytics.sql
 WITH sales AS (
     SELECT oi.menu_item_id, SUM(oi.quantity) AS portions_sold
     FROM order_items AS oi

@@ -11,7 +11,6 @@ LAB_TABLES = ["staff", "dining_tables", "menu_categories", "menu_items", "orders
 
 
 def snapshot(conn):
-    # Compare every pre-existing field, including NULLs and historical prices.
     return {table: conn.execute(f"SELECT to_jsonb(t) - 'reservation_id' - 'request_id' AS row "
                                 f"FROM {table} AS t ORDER BY id").fetchall() for table in LAB_TABLES}
 

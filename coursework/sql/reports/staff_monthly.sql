@@ -1,4 +1,3 @@
--- Источник: lab_02/cte_report.sql
 WITH
 item_totals AS (
     SELECT order_id, SUM(quantity * unit_price) AS order_total

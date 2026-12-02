@@ -1,4 +1,3 @@
--- Доступ к изменениям заказов и оплат выдаётся только через эти функции.
 CREATE FUNCTION open_order(p_staff integer, p_table integer, p_reservation integer)
 RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE booking reservations%ROWTYPE; result integer;

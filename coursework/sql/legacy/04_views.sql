@@ -1,4 +1,3 @@
--- Источник: lab_03/views.sql
 CREATE OR REPLACE VIEW v_order_overview AS
 WITH item_totals AS (
     SELECT order_id, SUM(quantity * unit_price) AS order_total

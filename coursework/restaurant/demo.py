@@ -1,4 +1,3 @@
-"""Walk through a real service at RESTAURANT_URL; keep one closed check as demonstration history."""
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from os import getenv

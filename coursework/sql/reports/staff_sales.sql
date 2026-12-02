@@ -1,4 +1,3 @@
--- Источник: lab_02/aggregates.sql
 SELECT s.full_name, COUNT(o.id) AS closed_count,
        SUM(COALESCE(t.total, 0)) AS closed_sales,
        ROUND(AVG(COALESCE(t.total, 0)), 2) AS average_check,

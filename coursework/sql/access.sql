@@ -1,4 +1,3 @@
--- PUBLIC has TEMPORARY by default. Keep the change local to this database.
 DO $$
 BEGIN
     EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC, restaurant_app', current_database());

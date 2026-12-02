@@ -1,4 +1,3 @@
-"""Generate local Docker Compose passwords once without displaying them."""
 from pathlib import Path
 from secrets import token_urlsafe
 

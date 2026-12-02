@@ -1,4 +1,3 @@
--- Источник: lab_02/subqueries.sql
 SELECT o.order_number, s.full_name, t.total AS unpaid_amount
 FROM orders AS o
 JOIN staff AS s ON s.id = o.staff_id

@@ -1,4 +1,3 @@
--- Источник: lab_01/schema.sql
 CREATE TABLE staff (
     id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     full_name TEXT NOT NULL,

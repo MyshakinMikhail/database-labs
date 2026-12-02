@@ -1,4 +1,3 @@
--- Источник: lab_03/analytics.sql
 WITH order_sequence AS (
     SELECT o.id, o.table_id, o.order_number, o.opened_at,
            LAG(o.order_number) OVER table_orders AS previous_order_number,

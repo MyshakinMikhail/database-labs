@@ -15,7 +15,6 @@ def create_role(conn):
 
 
 def migrate(conn):
-    # One transaction covers the baseline, migrations and grants. Concurrent starts wait here.
     conn.execute("SELECT pg_advisory_xact_lock(739127001)")
     create_role(conn)
     conn.execute("""CREATE TABLE IF NOT EXISTS course_migrations (

@@ -1,5 +1,3 @@
--- Serialize writes for the same table before the GiST constraint examines overlapping slots.
--- Different dining tables can still be booked concurrently.
 CREATE OR REPLACE FUNCTION check_party_size() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE capacity integer;
 BEGIN

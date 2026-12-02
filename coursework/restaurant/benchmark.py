@@ -4,7 +4,6 @@ from statistics import median
 from .database import connect, run_script
 from .manage import migrate, seed, temporary_database
 
-# Same selections as a guest's history, a table's schedule, and the staff order journal.
 QUERIES = [
     ("История броней гостя", """SELECT * FROM reservations WHERE guest_id =
         (SELECT id FROM guests WHERE phone='+79800000001') ORDER BY starts_at DESC LIMIT 20"""),
