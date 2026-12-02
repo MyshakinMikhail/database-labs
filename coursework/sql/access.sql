@@ -1,3 +1,9 @@
+-- PUBLIC has TEMPORARY by default. Keep the change local to this database.
+DO $$
+BEGIN
+    EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC, restaurant_app', current_database());
+END $$;
+
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO restaurant_app;
 GRANT SELECT ON staff, dining_tables, menu_categories, menu_items, guests, reservations, orders,

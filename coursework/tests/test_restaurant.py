@@ -51,6 +51,12 @@ def test_catalog_crud(client):
     assert client.get("/menu?sort=unknown").status_code == 422
 
 
+def test_catalog_rejects_nul_in_text(client):
+    name = "Тест\x00"
+    assert client.post("/guests", json={"full_name": name, "phone": "+79990009901"}).status_code == 422
+    assert client.get("/guests", params={"q": name}).status_code == 422
+
+
 def test_booking_constraints_and_import(client, party):
     slot = {k: party[k] for k in ("starts_at", "ends_at", "party_size")}
     found = client.get("/availability", params=slot)
@@ -145,7 +151,8 @@ def test_concurrent_payments(client, party):
 
 def test_application_permissions(test_database):
     for action in ["DELETE FROM payments", "UPDATE orders SET status='closed'", "DELETE FROM audit_log",
-                   "CREATE TABLE public.forbidden_test(id integer)"]:
+                   "CREATE TABLE public.forbidden_test(id integer)",
+                   "CREATE TEMP TABLE forbidden_test(id integer)"]:
         with pytest.raises(psycopg.errors.InsufficientPrivilege), connect() as db:
             db.execute(action)
 

@@ -30,7 +30,8 @@ def database_error(request: Request, exc: psycopg.Error):
         detail = messages.get(code, exc.diag.message_primary if not exc.diag.constraint_name
                               else "Нарушено ограничение данных")
         return JSONResponse({"detail": detail}, 409)
-    if code.startswith("22"):
+    # Client-side adaptation errors can lack a server SQLSTATE.
+    if code.startswith("22") or (not code and isinstance(exc, psycopg.DataError)):
         return JSONResponse({"detail": "Недопустимое значение"}, 422)
     if isinstance(exc, psycopg.OperationalError):
         return JSONResponse({"detail": "База данных временно недоступна"}, 503)
